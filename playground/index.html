@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>halftone-3d: 3D figures printed in dots</title>
+<meta name="description" content="Type a word or an object and get a 3D figure printed in halftone dots. A Claude Code skill." />
+<style>
+  :root { --ground: #f2eee6; --ink: #1a1816; --muted: #7a756b; --line: #ddd7cb; --accent: #e0522b; }
+  :root.dark { --ground: #0e0e0f; --ink: #f2efe8; --muted: #8a877f; --line: #2a2a2c; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--ground); color: var(--ink); font: 14px/1.4 Inter, "Helvetica Neue", Arial, sans-serif; transition: background .3s; }
+  main { display: grid; grid-template-rows: 1fr auto; height: 100%; }
+  #figure { position: relative; min-height: 360px; }
+  .bar { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; padding: 18px 24px 22px; border-top: 1px solid var(--line); }
+  input[type=text] { font: inherit; font-size: 16px; color: var(--ink); background: transparent; border: 1px solid var(--line); border-radius: 999px; padding: 9px 16px; width: 220px; outline: none; }
+  input[type=text]:focus { border-color: var(--ink); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  button { font: inherit; color: var(--ink); background: transparent; border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; cursor: pointer; }
+  button[aria-pressed=true] { background: var(--ink); color: var(--ground); border-color: var(--ink); }
+  label { color: var(--muted); display: flex; gap: 8px; align-items: center; }
+  select { font: inherit; color: var(--ink); background: transparent; border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; }
+  .spacer { flex: 1; }
+  .src { color: var(--muted); text-decoration: none; border-bottom: 1px solid var(--line); }
+  .src:hover { color: var(--ink); }
+</style>
+</head>
+<body>
+<main>
+  <div id="figure"></div>
+  <div class="bar">
+    <input id="word" type="text" value="saturn" placeholder="Type a word, press Enter" aria-label="Word" />
+    <div class="chips" id="chips"></div>
+    <label>Dot <input id="cell" type="range" min="5" max="18" value="9" /></label>
+    <label>Angle <select id="angle"><option>0</option><option>15</option><option>45</option></select></label>
+    <label><input id="accent" type="checkbox" checked /> Accent</label>
+    <span class="spacer"></span>
+    <button id="replay">Reprint</button>
+    <button id="dark" aria-pressed="false">Dark</button>
+    <a class="src" href="https://github.com/mariiateslia/halftone-3d">GitHub</a>
+  </div>
+</main>
+<script type="module">
+  import { mount } from '../engine/halftone3d.js';
+  const q = new URLSearchParams(location.search);
+  const $ = id => document.getElementById(id);
+  if (q.get('dark')) { document.documentElement.classList.add('dark'); $('dark').setAttribute('aria-pressed', 'true'); }
+  const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  const start = q.get('w') || 'saturn';
+  $('word').value = start;
+  const opts = { shape: start, ground: css('--ground'), accent: q.get('accent') === '0' ? null : css('--accent') };
+  if (q.get('cell')) { opts.cell = Number(q.get('cell')); $('cell').value = opts.cell; }
+  if (q.get('draw') != null) opts.drawIn = Number(q.get('draw'));
+  if (q.get('motion')) opts.motion = q.get('motion');
+  const fig = mount($('figure'), opts);
+  window.__fig = fig;
+  for (const c of ['saturn', 'globe', 'moon', 'mountain', 'heart', 'rocket', 'apple', 'vase', 'atom', 'Hello']) {
+    const b = document.createElement('button');
+    b.textContent = c;
+    b.onclick = () => { $('word').value = c; fig.set(c); };
+    $('chips').appendChild(b);
+  }
+  $('word').addEventListener('keydown', e => { if (e.key === 'Enter') fig.set($('word').value); });
+  $('cell').oninput = e => fig.update({ cell: Number(e.target.value) });
+  $('angle').onchange = e => fig.update({ angle: Number(e.target.value) });
+  $('accent').onchange = e => fig.update({ accent: e.target.checked ? css('--accent') : null });
+  $('replay').onclick = () => fig.replay();
+  $('dark').onclick = () => {
+    const on = document.documentElement.classList.toggle('dark');
+    $('dark').setAttribute('aria-pressed', String(on));
+    fig.update({ ground: css('--ground') });
+  };
+</script>
+</body>
+</html>
